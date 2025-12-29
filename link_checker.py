@@ -48,6 +48,7 @@ import urllib3
 # Suppress warnings about unverified SSL (since we are disabling verification)
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
+
 class LinkChecker:
     """
     Main controller class for the crawling and link checking process.
@@ -109,8 +110,9 @@ class LinkChecker:
         """
         try:
             # stream=True downloads only the headers first, saving bandwidth
-            # timeout=5 ensures the script doesn't hang forever
-            response = requests.get(url, headers=self.headers, timeout=10, stream=True, verify=False)
+            # timeout=10 ensures the script doesn't hang forever
+            response = requests.get(
+                url, headers=self.headers, timeout=10, stream=True, verify=False)
             return response.status_code, response.reason
         except requests.exceptions.RequestException as e:
             return 0, str(e)
@@ -136,13 +138,38 @@ class LinkChecker:
                 self.visited_pages.add(current_url)
 
                 # --- Progress Feedback ---
-                print(f"\n[Scanning Page {len(self.visited_pages)}] {current_url}")
+                print(
+                    f"\n[Scanning Page {len(self.visited_pages)}] {current_url}")
                 print(f"Queue size: {len(self.pages_to_visit)}")
 
                 try:
-                    response = requests.get(current_url, headers=self.headers, timeout=10)
+                    response = requests.get(
+                        current_url, headers=self.headers, timeout=10, verify=False)
+
+
+                    # Check if we were redirected to a different URL
+                    # We normalize the response URL to compare accurately
+                    final_url = self.normalize_url(response.url)
+
+                    # If the URL changed significantly (ignoring trailing slashes)
+                    if final_url != current_url and final_url.rstrip('/') != current_url.rstrip('/'):
+                        print(
+                            f"  -> Redirected to {final_url}. Updating base URL.")
+                        # We update current_url so that relative links (images/logo.png) are calculated correctly
+                        current_url = final_url
+
+                        # If we redirected to a page we already scanned, we can skip parsing to save time
+                        if current_url in self.visited_pages:
+                            print(
+                                "  -> Already scanned this final destination. Skipping.")
+                            continue
+
+                        # Add the new destination to visited so we don't do it again
+                        self.visited_pages.add(current_url)
+
                     if response.status_code != 200:
-                        print(f"  !- Could not crawl page (Status {response.status_code})")
+                        print(
+                            f"  !- Could not crawl page (Status {response.status_code})")
                         self.broken_links.append({
                             'source_page': 'Crawler Root',
                             'type': 'page',
@@ -172,7 +199,8 @@ class LinkChecker:
                     for index, (kind, link_url) in enumerate(page_assets, 1):
 
                         # In-line progress indicator
-                        sys.stdout.write(f"\r  -> Checking asset {index}/{total_assets}...")
+                        sys.stdout.write(
+                            f"\r  -> Checking asset {index}/{total_assets}...")
                         sys.stdout.flush()
 
                         code, reason = self.check_url_status(link_url)
@@ -216,12 +244,14 @@ class LinkChecker:
         print(f"\nSaving report to {self.output_file}...")
         try:
             with open(self.output_file, 'w', newline='', encoding='utf-8') as f:
-                writer = csv.DictWriter(f, fieldnames=['source_page', 'type', 'broken_url', 'status_code', 'error'])
+                writer = csv.DictWriter(
+                    f, fieldnames=['source_page', 'type', 'broken_url', 'status_code', 'error'])
                 writer.writeheader()
                 writer.writerows(self.broken_links)
             print("Done.")
         except IOError as e:
             print(f"Error writing file: {e}")
+
 
 if __name__ == "__main__":
     target_url = input("Enter the URL to crawl (e.g., mysite.com): ").strip()
