@@ -146,7 +146,6 @@ class LinkChecker:
                     response = requests.get(
                         current_url, headers=self.headers, timeout=10, verify=False)
 
-
                     # Check if we were redirected to a different URL
                     # We normalize the response URL to compare accurately
                     final_url = self.normalize_url(response.url)
@@ -186,7 +185,14 @@ class LinkChecker:
 
                     # Find <a> tags (Hyperlinks)
                     for link in soup.find_all('a', href=True):
-                        full_url = urljoin(current_url, link['href'])
+                        href = link['href'].strip()
+
+                        # FILTER: Skip non-http links (javascript, email, phone)
+                        # We also skip '#' which usually just jumps to the top of the current page
+                        if href.lower().startswith(('javascript:', 'mailto:', 'tel:', '#')):
+                            continue
+
+                        full_url = urljoin(current_url, href)
                         page_assets.add(('link', full_url))
 
                     # Find <img> tags (Images)
