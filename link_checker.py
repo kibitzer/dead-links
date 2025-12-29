@@ -43,6 +43,10 @@ import requests
 from bs4 import BeautifulSoup
 from urllib.parse import urlparse, urljoin
 from collections import deque
+import urllib3
+
+# Suppress warnings about unverified SSL (since we are disabling verification)
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 class LinkChecker:
     """
@@ -78,7 +82,11 @@ class LinkChecker:
 
         # We spoof the User-Agent to look like a standard browser.
         self.headers = {
-            'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36',
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.5',
+            'Connection': 'keep-alive',
+            'Upgrade-Insecure-Requests': '1',
         }
 
     def is_internal(self, url):
@@ -102,7 +110,7 @@ class LinkChecker:
         try:
             # stream=True downloads only the headers first, saving bandwidth
             # timeout=5 ensures the script doesn't hang forever
-            response = requests.get(url, headers=self.headers, timeout=5, stream=True)
+            response = requests.get(url, headers=self.headers, timeout=10, stream=True, verify=False)
             return response.status_code, response.reason
         except requests.exceptions.RequestException as e:
             return 0, str(e)
